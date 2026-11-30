@@ -1,10 +1,14 @@
 DPS Report Changelog
 ====================
 
-V1.32
+V1.33
+
+Changed:
+
+- Ready for patch 12.1.7.
 
 Fixed:
 
-- WoW Forever: characters with the same first name but different surnames
-  no longer share meter windows, profile choice and the last fight shown.
-  Each keeps the shared layout once and goes its own way from there.
+- Patch 12.1.7 hides each player's spec icon in the game's damage meter
+  data from addons. Telling players apart from pets in a fight's results
+  no longer trips over it.

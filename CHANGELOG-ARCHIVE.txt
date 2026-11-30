@@ -8,6 +8,14 @@ history as its release notes. Older sections move here instead of being
 deleted: many carry root-cause writeups worth grepping before assuming a bug
 is fresh. This file is in the .pkgmeta ignore list, so it never ships.
 
+V1.32
+
+Fixed:
+
+- WoW Forever: characters with the same first name but different surnames
+  no longer share meter windows, profile choice and the last fight shown.
+  Each keeps the shared layout once and goes its own way from there.
+
 V1.31
 
 New:
