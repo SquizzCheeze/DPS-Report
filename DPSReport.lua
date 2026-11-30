@@ -1551,7 +1551,9 @@ local function IsGroupPlayerEntry(e)
        and guid ~= "" and guid ~= "?" then
         return guid:sub(1, 7) == "Player-"
     end
-    return e.specIconID ~= nil
+    -- specIconID is SecretValue from 12.1.7: a truth test is safe on a
+    -- secret, a comparison is not.
+    return e.specIconID and true or false
 end
 
 -- Collapse a segment's per-mode entry lists into one row per player.
