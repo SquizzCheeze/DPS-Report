@@ -1,4 +1,4 @@
-## Interface: 120105, 120107, 16001
+## Interface: 120107, 16001
 ## Title: DPS Report
 ## Notes: Lightweight Damage Meter using blizzards built in damage meter API. Uses /dps
 ## Author: Squizzcheeze
