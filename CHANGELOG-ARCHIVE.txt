@@ -8,6 +8,18 @@ history as its release notes. Older sections move here instead of being
 deleted: many carry root-cause writeups worth grepping before assuming a bug
 is fresh. This file is in the .pkgmeta ignore list, so it never ships.
 
+V1.33
+
+Changed:
+
+- Ready for patch 12.1.7.
+
+Fixed:
+
+- Patch 12.1.7 hides each player's spec icon in the game's damage meter
+  data from addons. Telling players apart from pets in a fight's results
+  no longer trips over it.
+
 V1.32
 
 Fixed:
