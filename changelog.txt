@@ -1,15 +1,9 @@
 DPS Report Changelog
 ====================
 
-Unreleased
+V1.35
 
 Fixed:
 
 - The bar tooltip no longer runs off the screen. It opens to the left of
   the bar when the meter is near the right edge, and below it near the top.
-
-V1.34
-
-Changed:
-
-- Lists patch 12.1.7 only. 12.1.5 is no longer in the game.

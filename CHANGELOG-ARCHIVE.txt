@@ -8,6 +8,12 @@ history as its release notes. Older sections move here instead of being
 deleted: many carry root-cause writeups worth grepping before assuming a bug
 is fresh. This file is in the .pkgmeta ignore list, so it never ships.
 
+V1.34
+
+Changed:
+
+- Lists patch 12.1.7 only. 12.1.5 is no longer in the game.
+
 V1.33
 
 Changed:
