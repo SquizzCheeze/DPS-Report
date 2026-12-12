@@ -7445,9 +7445,25 @@ function MeterProto:ShowBarTooltip(bar)
     local totalH = 36 + spellCount * (TOOLTIP_ROW_HEIGHT + 1) + 20 + (note and 16 or 0)
     tip:SetHeight(math.max(60, totalH))
 
-    -- Position anchored to the bar
+    -- Position anchored to the bar, on whichever side has room: right and
+    -- up by default, flipped left near the right edge of the screen and
+    -- down near the top. Clamping alone pushed it back over the meter.
+    -- The bar's edges are in its own scaled space; convert them to the
+    -- tooltip's (a UIParent child) before comparing with the screen.
+    local ratio = bar:GetEffectiveScale() / tip:GetEffectiveScale()
+    local right, top = bar:GetRight(), bar:GetTop()
+    local goLeft = right and (right * ratio + 4 + tip:GetWidth() > UIParent:GetRight())
+    local goDown = top and (top * ratio - 4 + tip:GetHeight() > UIParent:GetTop())
     tip:ClearAllPoints()
-    tip:SetPoint("BOTTOMLEFT", bar, "TOPRIGHT", 4, -4)
+    if goLeft and goDown then
+        tip:SetPoint("TOPRIGHT", bar, "BOTTOMLEFT", -4, 4)
+    elseif goLeft then
+        tip:SetPoint("BOTTOMRIGHT", bar, "TOPLEFT", -4, -4)
+    elseif goDown then
+        tip:SetPoint("TOPLEFT", bar, "BOTTOMRIGHT", 4, 4)
+    else
+        tip:SetPoint("BOTTOMLEFT", bar, "TOPRIGHT", 4, -4)
+    end
     tip:Show()
 end
 
