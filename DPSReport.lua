@@ -2899,40 +2899,106 @@ local function CreateDRDropdown(parent, labelText, width, items, onSelect)
     menu:Hide()
 
     local selectedValue = nil
+    local maxVisible = nil   -- SetMaxVisible(n): scroll past n rows (V1.36)
+    local ROW = 20
+
+    -- The rows live in a scroll frame, so a long list (Bar Texture, with
+    -- LibSharedMedia) scrolls with the mouse wheel instead of running off
+    -- the screen. An item may carry `texture`: drawn behind its name, as a
+    -- preview of what picking it looks like.
+    local scroll = CreateFrame("ScrollFrame", nil, menu)
+    scroll:SetPoint("TOPLEFT", 4, -4)
+    scroll:SetPoint("BOTTOMRIGHT", -4, 4)
+    local list = CreateFrame("Frame", nil, scroll)
+    list:SetSize(width - 8, ROW)
+    scroll:SetScrollChild(list)
+    local thumb = menu:CreateTexture(nil, "OVERLAY")
+    thumb:SetWidth(3)
+    thumb:SetColorTexture(DR_COLORS.accent[1], DR_COLORS.accent[2], DR_COLORS.accent[3], 0.8)
+    local function PlaceThumb()
+        local range = scroll:GetVerticalScrollRange()
+        if range <= 0 then thumb:Hide(); return end
+        local trackH = scroll:GetHeight()
+        local h = math.max(12, trackH * trackH / (trackH + range))
+        thumb:SetHeight(h)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -1, -4 - (trackH - h) * scroll:GetVerticalScroll() / range)
+        thumb:Show()
+    end
+    menu:EnableMouseWheel(true)
+    menu:SetScript("OnMouseWheel", function(_, delta)
+        local v = scroll:GetVerticalScroll() - delta * ROW * 2
+        scroll:SetVerticalScroll(math.max(0, math.min(scroll:GetVerticalScrollRange(), v)))
+        PlaceThumb()
+    end)
+    local rows = {}
 
     local function BuildMenu()
-        for _, child in pairs({menu:GetChildren()}) do child:Hide(); child:SetParent(nil) end
-        local y = -4
-        for _, item in ipairs(items) do
-            local opt = CreateFrame("Button", nil, menu)
-            opt:SetSize(width - 8, 20)
-            opt:SetPoint("TOPLEFT", menu, "TOPLEFT", 4, y)
-
-            local optBG = opt:CreateTexture(nil, "BACKGROUND")
-            optBG:SetAllPoints()
-            optBG:SetColorTexture(0, 0, 0, 0)
-
-            local optText = opt:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-            optText:SetPoint("LEFT", 6, 0)
-            optText:SetText(item.text)
-            if item.value == selectedValue then
-                optText:SetTextColor(DR_COLORS.accent[1], DR_COLORS.accent[2], DR_COLORS.accent[3])
-            else
-                optText:SetTextColor(DR_COLORS.text[1], DR_COLORS.text[2], DR_COLORS.text[3])
+        -- Rows are reused across opens, not created afresh each time.
+        local narrow = maxVisible and #items > maxVisible
+        local rowW = width - 8 - (narrow and 6 or 0)
+        for i, item in ipairs(items) do
+            local opt = rows[i]
+            if not opt then
+                opt = CreateFrame("Button", nil, list)
+                opt:SetHeight(ROW)
+                opt:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(i - 1) * ROW)
+                opt.preview = opt:CreateTexture(nil, "BACKGROUND")
+                opt.preview:SetPoint("TOPLEFT", 0, -1)
+                opt.preview:SetPoint("BOTTOMRIGHT", 0, 1)
+                opt.hi = opt:CreateTexture(nil, "BORDER")
+                opt.hi:SetAllPoints()
+                opt.text = opt:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                opt.text:SetPoint("LEFT", 6, 0)
+                opt.text:SetShadowOffset(1, -1)
+                opt:SetScript("OnLeave", function(self) self.hi:SetColorTexture(0, 0, 0, 0) end)
+                rows[i] = opt
             end
-
-            opt:SetScript("OnEnter", function() optBG:SetColorTexture(DR_COLORS.controlHi[1], DR_COLORS.controlHi[2], DR_COLORS.controlHi[3], 1) end)
-            opt:SetScript("OnLeave", function() optBG:SetColorTexture(0, 0, 0, 0) end)
+            opt:SetWidth(rowW)
+            if item.texture then
+                opt.preview:SetTexture(item.texture)
+                opt.preview:SetVertexColor(0.45, 0.45, 0.5, 1)
+                opt.preview:Show()
+            else
+                opt.preview:Hide()
+            end
+            opt.hi:SetColorTexture(0, 0, 0, 0)
+            opt:SetScript("OnEnter", function(self)
+                -- Over a preview, lighten it rather than cover it.
+                if item.texture then self.hi:SetColorTexture(1, 1, 1, 0.15)
+                else self.hi:SetColorTexture(DR_COLORS.controlHi[1], DR_COLORS.controlHi[2], DR_COLORS.controlHi[3], 1) end
+            end)
+            opt.text:SetText(item.text)
+            if item.value == selectedValue then
+                opt.text:SetTextColor(DR_COLORS.accent[1], DR_COLORS.accent[2], DR_COLORS.accent[3])
+            else
+                opt.text:SetTextColor(DR_COLORS.text[1], DR_COLORS.text[2], DR_COLORS.text[3])
+            end
             opt:SetScript("OnClick", function()
                 selectedValue = item.value
                 selectedText:SetText(item.text)
                 menu:Hide()
                 if onSelect then onSelect(item.value) end
             end)
-            y = y - 20
+            opt:Show()
         end
-        menu:SetHeight(math.abs(y) + 4)
+        for i = #items + 1, #rows do rows[i]:Hide() end
+        list:SetSize(rowW, math.max(1, #items) * ROW)
+        local shown = narrow and maxVisible or #items
+        menu:SetHeight(shown * ROW + 8)
+        -- Open with the current choice in view.
+        local target = 0
+        if narrow then
+            for i, item in ipairs(items) do
+                if item.value == selectedValue then target = (i - 1) * ROW - math.floor(maxVisible / 2) * ROW end
+            end
+            target = math.max(0, math.min((#items - maxVisible) * ROW, target))
+        end
+        scroll:UpdateScrollChildRect()
+        scroll:SetVerticalScroll(target)
+        C_Timer.After(0, PlaceThumb)   -- the scroll range is known a frame later
     end
+    container.SetMaxVisible = function(self, n) maxVisible = n end
 
     btn:SetScript("OnClick", function()
         if menu:IsShown() then menu:Hide() else BuildMenu(); menu:Show() end
@@ -3641,6 +3707,7 @@ function DPSReport_OpenOptionsPanel()
         MeterLook.ApplyTexture()
     end)
     textureDropdown:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    textureDropdown:SetMaxVisible(8)
     -- Other addons register LibSharedMedia textures as they load: re-list.
     textureDropdown:HookScript("OnShow", function(self) self:SetItems(MeterLook.TextureItems()) end)
     panelWidgets.textureDropdown = textureDropdown
@@ -8945,11 +9012,15 @@ local function LSM() return LibStub and LibStub("LibSharedMedia-3.0", true) end
 -- Our three, plus whatever LibSharedMedia offers when another addon loaded it.
 function MeterLook.TextureItems()
     local items, seen = {}, {}
-    for name in pairs(BAR_TEXTURES) do items[#items + 1] = { text = name, value = name }; seen[name] = true end
+    for name, path in pairs(BAR_TEXTURES) do
+        items[#items + 1] = { text = name, value = name, texture = path }; seen[name] = true
+    end
     local lsm = LSM()
     if lsm then
         for _, name in ipairs(lsm:List("statusbar")) do
-            if not seen[name] then items[#items + 1] = { text = name, value = name } end
+            if not seen[name] then
+                items[#items + 1] = { text = name, value = name, texture = lsm:Fetch("statusbar", name, true) }
+            end
         end
     end
     table.sort(items, function(a, b) return a.text < b.text end)
