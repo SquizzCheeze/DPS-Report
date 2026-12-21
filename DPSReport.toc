@@ -4,7 +4,7 @@
 ## Author: Squizzcheeze
 ## X-License: MIT
 ## X-Curse-Project-ID: 1504877
-## Version: 1.35
+## Version: 1.36
 ## SavedVariables: DPSReportDB
 ## SavedVariablesPerCharacter: DPSReportCharDB
 ## IconTexture: Interface\AddOns\DPSReport\Textures\dpsreportingameicon

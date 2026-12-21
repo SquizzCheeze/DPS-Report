@@ -12,7 +12,8 @@ All of them are off until you turn them on (Meter settings):
 - Border Color for the meters: Original, your class colour, or a custom
   colour, with a Border Thickness slider.
 - Bar Texture: Flat, Blizzard or Blizzard Raid Bar, plus any texture
-  another addon shares through LibSharedMedia.
+  another addon shares through LibSharedMedia. The list shows each
+  texture behind its name and scrolls after eight.
 - Reset meters in a new dungeon, delve or raid: entering a new instance
   starts the meters fresh, and Overall then covers that whole instance.
   Going back in after a corpse run does not reset. Saved runs are kept.
