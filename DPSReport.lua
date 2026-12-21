@@ -25,6 +25,10 @@ local DR_COLORS
 local ApplyDRBackdrop
 local ApplyClassAccent
 local settings
+-- Meter look and visibility (V1.36, Xeptor's ideas): combat-only meters,
+-- border colour/thickness, bar texture, reset on a new instance. One table so
+-- the main chunk spends one local on it; filled in near DPSReport_ToggleMeter.
+local MeterLook = {}
 
 
 -- Per-character key (populated on PLAYER_LOGIN)
@@ -750,6 +754,17 @@ local DEFAULT_SETTINGS = {
     meterBgAlpha   = 0.85,  -- frame/background opacity
     meterBarAlpha  = 0.8,   -- bar fill opacity
     pinSelf        = false, -- always show player at bottom of meter
+
+    -- V1.36, from Xeptor's copy. All off / unchanged by default, so nobody's
+    -- meters look or behave differently until they opt in. Flat keys (see
+    -- LoadSettings' by-reference fill), hence R/G/B rather than a table.
+    meterCombatOnly    = false,     -- meters show in combat only
+    meterHideDelay     = 5,         -- seconds they stay up after the fight
+    meterBorderStyle   = "original", -- "original" | "class" | "custom"
+    meterBorderR = 0.2, meterBorderG = 0.6, meterBorderB = 1,
+    meterBorderSize    = 1,
+    meterBarTexture    = "Flat",
+    resetOnNewInstance = false,     -- reset meters entering a new dungeon/delve/raid
 }
 
 local function LoadSettings()
@@ -972,12 +987,14 @@ local function SwitchProfile(profName)
                 if meter.frame then
                     -- Visibility
                     if settings.meterShown ~= false then meter.frame:Show() else meter.frame:Hide() end
-                    -- Background alpha
-                    ApplyDRBackdrop(meter.frame, {0.04, 0.04, 0.06, bgAlpha}, DR_COLORS.border)
+                    -- Background alpha, border, bar texture
+                    MeterLook.ApplyBackdrop(meter.frame, bgAlpha)
                     -- Rebuild bars for new bar height
                     meter:RebuildBars()
                 end
             end
+            MeterLook.ApplyTexture()
+            MeterLook.ApplyVisibility(true)
         end
         -- Restore saved meter positions/sizes from profile
         ApplyMeterLayoutFromSettings()
@@ -2055,6 +2072,7 @@ end
 
 -- Shared combat-end cleanup: stop tickers, snapshot, rebuild caches.
 local function DoCombatEnd()
+    MeterLook.CombatEnded()
     DeathTracker:Stop()
     for _, meter in ipairs(DPSMeter.meters) do
         meter.inCombat = false
@@ -2302,6 +2320,7 @@ f:SetScript("OnEvent", function(self, event, ...)
         end
         DeathTracker:Start()
         RefreshRosterCache()
+        MeterLook.CombatStarted()
         -- Mark in-combat for all meter instances
         for _, meter in ipairs(DPSMeter.meters) do
             meter.inCombat = true
@@ -2529,17 +2548,23 @@ local function CreateMinimapButton()
         self:SetScript("OnUpdate", nil)
     end)
 
-    -- Click handlers
-    minimapButton:SetScript("OnClick", function()
-        DPSReport_OpenOptionsPanel()
+    -- Click handlers (V1.36, Xeptor's layout). Right-click used to fall
+    -- through to the settings too: the handler ignored the button.
+    minimapButton:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then
+            if IsShiftKeyDown() then DPSReport_ToggleWidget() else DPSReport_OpenOptionsPanel() end
+        else
+            MeterLook.ToggleMeters()
+        end
     end)
 
     -- Tooltip
     minimapButton:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine("DPSReport", 1, 1, 1)
-        GameTooltip:AddLine("|cffccccccLeft-click:|r Open settings", 0.8, 0.8, 0.8)
-        GameTooltip:AddLine("|cffccccccRight-click:|r Quick report", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("|cffccccccLeft-click:|r Show or hide meters", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("|cffccccccRight-click:|r Open settings", 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("|cffccccccShift + Right-click:|r Quick report", 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
     minimapButton:SetScript("OnLeave", function()
@@ -3024,6 +3049,14 @@ local function RefreshOptionsPanel()
         local rate = settings.meterRefreshRate or 0.3
         panelWidgets.refreshRateSlider:SetValue(math.floor(rate * 10 + 0.5))
     end
+    if panelWidgets.combatOnlyCB then
+        panelWidgets.combatOnlyCB:SetChecked(settings.meterCombatOnly == true)
+        panelWidgets.hideDelaySlider:SetValue(settings.meterHideDelay or 5)
+        panelWidgets.borderDropdown:SetSelectedValue(settings.meterBorderStyle or "original")
+        panelWidgets.borderSizeSlider:SetValue(settings.meterBorderSize or 1)
+        panelWidgets.textureDropdown:SetSelectedValue(settings.meterBarTexture or "Flat")
+        panelWidgets.resetInstanceCB:SetChecked(settings.resetOnNewInstance == true)
+    end
     if panelWidgets.nicknameBox then
         local nick = (DPSReportDB and DPSReportDB.nicknames and DPSReportDB.nicknames[charKey]) or ""
         panelWidgets.nicknameBox:SetText(nick)
@@ -3462,6 +3495,7 @@ function DPSReport_OpenOptionsPanel()
                 end
             end
         end
+        MeterLook.ApplyVisibility()   -- combat-only mode may still hide them
     end)
     meterShownCB:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
     panelWidgets.meterShownCB = meterShownCB
@@ -3520,9 +3554,7 @@ function DPSReport_OpenOptionsPanel()
         settings.meterBgAlpha = value / 100
         if DPSMeter and DPSMeter.meters then
             for _, meter in ipairs(DPSMeter.meters) do
-                if meter.frame then
-                    ApplyDRBackdrop(meter.frame, {0.04, 0.04, 0.06, settings.meterBgAlpha}, DR_COLORS.border)
-                end
+                if meter.frame then MeterLook.ApplyBackdrop(meter.frame) end
             end
         end
     end)
@@ -3561,6 +3593,65 @@ function DPSReport_OpenOptionsPanel()
     end)
     panelWidgets.refreshRateSlider = refreshRateSlider
     yOffset = yOffset - 50
+
+    -- V1.36, Xeptor's ideas: combat visibility, border, bar texture,
+    -- instance reset. All read and applied through MeterLook.
+    local combatOnlyCB = CreateDRCheckbox(content, "Show meters only in combat", function(checked)
+        settings.meterCombatOnly = checked
+        MeterLook.ApplyVisibility(true)
+    end)
+    combatOnlyCB:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    panelWidgets.combatOnlyCB = combatOnlyCB
+    yOffset = yOffset - 32
+
+    local hideDelaySlider = CreateDRSlider(content, "Hide After Combat (seconds)", 300, 0, 30, 1)
+    hideDelaySlider:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    hideDelaySlider:SetAfterValueChanged(function(value) settings.meterHideDelay = value end)
+    panelWidgets.hideDelaySlider = hideDelaySlider
+    yOffset = yOffset - 50
+
+    local borderDropdown = CreateDRDropdown(content, "Border Color", 250, {
+        { text = "Original", value = "original" },
+        { text = "Class Color", value = "class" },
+        { text = "Custom", value = "custom" },
+    }, function(value)
+        settings.meterBorderStyle = value
+        MeterLook.ApplyAllBackdrops()
+    end)
+    borderDropdown:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    panelWidgets.borderDropdown = borderDropdown
+    yOffset = yOffset - 54
+
+    local borderColorBtn = CreateDRButton(content, "Choose Custom Color", 180, 24)
+    borderColorBtn:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    borderColorBtn:SetScript("OnClick", function() MeterLook.PickBorderColor() end)
+    yOffset = yOffset - 34
+
+    local borderSizeSlider = CreateDRSlider(content, "Border Thickness", 300, 1, 5, 1)
+    borderSizeSlider:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    borderSizeSlider:SetAfterValueChanged(function(value)
+        settings.meterBorderSize = value
+        MeterLook.ApplyAllBackdrops()
+    end)
+    panelWidgets.borderSizeSlider = borderSizeSlider
+    yOffset = yOffset - 50
+
+    local textureDropdown = CreateDRDropdown(content, "Bar Texture", 250, MeterLook.TextureItems(), function(value)
+        settings.meterBarTexture = value
+        MeterLook.ApplyTexture()
+    end)
+    textureDropdown:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    -- Other addons register LibSharedMedia textures as they load: re-list.
+    textureDropdown:HookScript("OnShow", function(self) self:SetItems(MeterLook.TextureItems()) end)
+    panelWidgets.textureDropdown = textureDropdown
+    yOffset = yOffset - 54
+
+    local resetInstanceCB = CreateDRCheckbox(content, "Reset meters in a new dungeon, delve or raid", function(checked)
+        settings.resetOnNewInstance = checked
+    end)
+    resetInstanceCB:SetPoint("TOPLEFT", content, "TOPLEFT", leftPad, yOffset)
+    panelWidgets.resetInstanceCB = resetInstanceCB
+    yOffset = yOffset - 32
 
     -- === PROFILES ===
     NewPage("Profiles")
@@ -6041,7 +6132,8 @@ function MeterProto:CreateBar(parent, index)
     local sb = CreateFrame("StatusBar", nil, bar)
     sb:SetPoint("TOPLEFT", icon, "TOPRIGHT", 1, 0)
     sb:SetPoint("BOTTOMRIGHT", 0, 0)
-    sb:SetStatusBarTexture("Interface\\BUTTONS\\WHITE8X8")
+    sb:SetStatusBarTexture(MeterLook.BarTexture())
+    bar.fill = sb   -- MeterLook.ApplyTexture re-textures it
     sb:SetStatusBarColor(0.3, 0.3, 0.3, 0.8)
     sb:SetMinMaxValues(0, 100)
     sb:SetValue(0)
@@ -6267,7 +6359,7 @@ function MeterProto:CreateMeterFrame()
     if frame.SetResizeBounds then
         frame:SetResizeBounds(150, 60, 500, 800)
     end
-    ApplyDRBackdrop(frame, {0.04, 0.04, 0.06, settings and settings.meterBgAlpha or 0.85}, DR_COLORS.border)
+    MeterLook.ApplyBackdrop(frame)
     self.frame = frame
 
     -- Title bar
@@ -6806,6 +6898,7 @@ function MeterProto:CreateMeterFrame()
     else
         frame:Show()
     end
+    MeterLook.ApplyVisibility()   -- combat-only mode: a new meter out of combat starts hidden
 
     return frame
 end
@@ -8831,6 +8924,191 @@ end
 -- ============================================================================
 -- Toggle Meter
 -- ============================================================================
+
+-- ============================================================================
+-- MeterLook (V1.36): Xeptor's meter options, rebuilt from their copy
+-- (Xeptor.lua in "DPSReport 1.35 Xeptor Test3", used with permission).
+-- Differences from it: everything defaults off; visibility is applied on
+-- events, not re-forced every 0.25s (which overrode Show meter and the close
+-- button); the border is the meter's own backdrop; new bars get the texture
+-- too; and re-entering the SAME instance (a corpse run) does not reset.
+-- ============================================================================
+
+local WHITE8X8 = "Interface\\BUTTONS\\WHITE8X8"
+local BAR_TEXTURES = {
+    ["Flat"] = WHITE8X8,
+    ["Blizzard"] = "Interface\\TargetingFrame\\UI-StatusBar",
+    ["Blizzard Raid Bar"] = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
+}
+local function LSM() return LibStub and LibStub("LibSharedMedia-3.0", true) end
+
+-- Our three, plus whatever LibSharedMedia offers when another addon loaded it.
+function MeterLook.TextureItems()
+    local items, seen = {}, {}
+    for name in pairs(BAR_TEXTURES) do items[#items + 1] = { text = name, value = name }; seen[name] = true end
+    local lsm = LSM()
+    if lsm then
+        for _, name in ipairs(lsm:List("statusbar")) do
+            if not seen[name] then items[#items + 1] = { text = name, value = name } end
+        end
+    end
+    table.sort(items, function(a, b) return a.text < b.text end)
+    return items
+end
+
+function MeterLook.BarTexture()
+    local name = settings and settings.meterBarTexture or "Flat"
+    local lsm = LSM()
+    return BAR_TEXTURES[name] or (lsm and lsm:Fetch("statusbar", name, true)) or WHITE8X8
+end
+
+function MeterLook.ApplyTexture()
+    if not (DPSMeter and DPSMeter.meters) then return end
+    local path = MeterLook.BarTexture()
+    for _, meter in ipairs(DPSMeter.meters) do
+        for _, bar in ipairs(meter.bars or {}) do
+            if bar.fill then bar.fill:SetStatusBarTexture(path) end
+        end
+        if meter.selfPinBar and meter.selfPinBar.fill then meter.selfPinBar.fill:SetStatusBarTexture(path) end
+    end
+end
+
+-- The meter frame's backdrop: background opacity plus the chosen border.
+function MeterLook.ApplyBackdrop(frame, bgAlpha)
+    bgAlpha = bgAlpha or (settings and settings.meterBgAlpha) or 0.85
+    local s = settings or {}
+    local style = s.meterBorderStyle or "original"
+    local border = DR_COLORS.border
+    if style == "class" then
+        local _, class = UnitClass("player")
+        local c = class and RAID_CLASS_COLORS[class]
+        if c then border = { c.r, c.g, c.b, 1 } end
+    elseif style == "custom" then
+        border = { s.meterBorderR or 0.2, s.meterBorderG or 0.6, s.meterBorderB or 1, 1 }
+    end
+    ApplyDRBackdrop(frame, { 0.04, 0.04, 0.06, bgAlpha }, border)
+    local size = s.meterBorderSize or 1
+    if size ~= 1 then
+        -- ApplyDRBackdrop draws a 1px edge; redo it at the chosen thickness.
+        frame:SetBackdrop({ bgFile = WHITE8X8, edgeFile = WHITE8X8, edgeSize = size })
+        frame:SetBackdropColor(0.04, 0.04, 0.06, bgAlpha)
+        frame:SetBackdropBorderColor(unpack(border))
+    end
+end
+
+function MeterLook.ApplyAllBackdrops()
+    if not (DPSMeter and DPSMeter.meters) then return end
+    for _, meter in ipairs(DPSMeter.meters) do
+        if meter.frame then MeterLook.ApplyBackdrop(meter.frame) end
+    end
+end
+
+function MeterLook.PickBorderColor()
+    local s = settings
+    if not s then return end
+    local oldR, oldG, oldB = s.meterBorderR or 0.2, s.meterBorderG or 0.6, s.meterBorderB or 1
+    local function Use(r, g, b)
+        s.meterBorderR, s.meterBorderG, s.meterBorderB = r, g, b
+        -- Picking a colour means wanting it: switch to Custom.
+        s.meterBorderStyle = "custom"
+        if panelWidgets.borderDropdown then panelWidgets.borderDropdown:SetSelectedValue("custom") end
+        MeterLook.ApplyAllBackdrops()
+    end
+    ColorPickerFrame:SetupColorPickerAndShow({
+        r = oldR, g = oldG, b = oldB, hasOpacity = false,
+        swatchFunc = function() Use(ColorPickerFrame:GetColorRGB()) end,
+        cancelFunc = function() Use(oldR, oldG, oldB) end,
+    })
+end
+
+-- Combat-only visibility. Off: nothing here touches a meter, so Show meter,
+-- the close button and the toggles behave exactly as before.
+local meterInCombat, meterHideAt, meterPeek = false, 0, false
+
+function MeterLook.ApplyVisibility(force)
+    if not (settings and DPSMeter and DPSMeter.meters) then return end
+    local combatOnly = settings.meterCombatOnly == true
+    if not combatOnly and not force then return end
+    local open = not combatOnly or meterInCombat or meterPeek or GetTime() < meterHideAt
+        or (DPSReportOptions and DPSReportOptions:IsShown())   -- see what you are styling
+    local shown = open and settings.meterShown ~= false
+    for _, meter in ipairs(DPSMeter.meters) do
+        if meter.frame then meter.frame:SetShown(shown) end
+    end
+end
+
+function MeterLook.CombatStarted()
+    meterInCombat, meterPeek, meterHideAt = true, false, 0
+    MeterLook.ApplyVisibility()
+end
+
+-- From DoCombatEnd, i.e. once the whole group is out of combat.
+function MeterLook.CombatEnded()
+    meterInCombat = false
+    local delay = settings and settings.meterHideDelay or 5
+    meterHideAt = GetTime() + delay
+    C_Timer.After(delay + 0.05, function() MeterLook.ApplyVisibility() end)
+    MeterLook.ApplyVisibility()
+end
+
+-- Minimap left-click. In combat-only mode it shows the meters until the next
+-- fight ends (or hides them); otherwise it is the Show meter switch.
+function MeterLook.ToggleMeters()
+    if not (settings and DPSMeter and DPSMeter.meters) then return end
+    local anyShown = false
+    for _, meter in ipairs(DPSMeter.meters) do
+        if meter.frame and meter.frame:IsShown() then anyShown = true end
+    end
+    if settings.meterCombatOnly == true and not meterInCombat then
+        meterPeek, meterHideAt = not anyShown, 0
+        if not anyShown and settings.meterShown == false then settings.meterShown = true end
+        MeterLook.ApplyVisibility()
+    else
+        settings.meterShown = not anyShown
+        if #DPSMeter.meters == 0 then DPSReport_ToggleMeter(); return end
+        for _, meter in ipairs(DPSMeter.meters) do
+            if meter.frame then meter.frame:SetShown(not anyShown) end
+        end
+    end
+    if panelWidgets.meterShownCB then panelWidgets.meterShownCB:SetChecked(settings.meterShown ~= false) end
+end
+
+-- Meters follow the options window in combat-only mode.
+hooksecurefunc("DPSReport_OpenOptionsPanel", function()
+    if DPSReportOptions and not MeterLook.panelHooked then
+        MeterLook.panelHooked = true
+        DPSReportOptions:HookScript("OnHide", function() MeterLook.ApplyVisibility() end)
+    end
+    MeterLook.ApplyVisibility()
+end)
+
+-- Reset on a new instance. Fires a little after the loading screen, since
+-- GetInstanceInfo can still describe the old place at PLAYER_ENTERING_WORLD.
+-- Re-entering the instance you were last in (a corpse run, a disconnect)
+-- does not reset; the first look after login/reload only records it.
+do
+    local lastKey, seenFirst
+    local function Check(tries)
+        local inInstance, instanceType = IsInInstance()
+        local inside = inInstance and (instanceType == "party" or instanceType == "raid" or instanceType == "scenario")
+        if not inside then seenFirst = true; return end
+        local name, _, difficulty, _, _, _, _, id = GetInstanceInfo()
+        local key = tostring(id) .. ":" .. tostring(difficulty) .. ":" .. tostring(name)
+        if not seenFirst then seenFirst, lastKey = true, key; return end
+        if key == lastKey then return end
+        if InCombatLockdown() or UnitAffectingCombat("player") or not DPSMeter.metersLoaded then
+            if tries < 30 then C_Timer.After(1, function() Check(tries + 1) end) end
+            return
+        end
+        lastKey = key
+        if settings and settings.resetOnNewInstance == true then
+            DPSMeter:ResetAll(true)   -- keep saved runs, like the M+ start reset
+        end
+    end
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:SetScript("OnEvent", function() C_Timer.After(2, function() Check(1) end) end)
+end
 
 -- Toggle function (toggles primary meter)
 function DPSReport_ToggleMeter()

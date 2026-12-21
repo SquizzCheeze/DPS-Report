@@ -8,6 +8,13 @@ history as its release notes. Older sections move here instead of being
 deleted: many carry root-cause writeups worth grepping before assuming a bug
 is fresh. This file is in the .pkgmeta ignore list, so it never ships.
 
+V1.35
+
+Fixed:
+
+- The bar tooltip no longer runs off the screen. It opens to the left of
+  the bar when the meter is near the right edge, and below it near the top.
+
 V1.34
 
 Changed:

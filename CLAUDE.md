@@ -18,7 +18,7 @@ Releases are tag-driven. Pushing a `v*` tag runs `.github/workflows/release.yml`
 
 Two things are easy to get wrong:
 
-- Last shipped: **v1.32 (2026-11-18)**, the Forever same-first-name fix. The next version opens by moving V1.32 to the archive. Tag only when the user says.
+- Last shipped: **v1.35**. V1.36 (Xeptor's meter options, `MeterLook` in `DPSReport.lua`) is open in `changelog.txt`; V1.35 is already in the archive. Tag only when the user says.
 - `changelog.txt` is uploaded **verbatim** as that release's CurseForge notes, so it must hold only the version being released. Older sections move to `CHANGELOG-ARCHIVE.txt`, which `.pkgmeta` ignores so it never ships. Leaving history in `changelog.txt` makes every release repost the entire backlog.
 - What ships is controlled by the `ignore:` list in `.pkgmeta`, not by `.gitignore`. Dev files (`CLAUDE.md`, `README.md`, `.luarc.json`, `.github`, `.claude`, the changelog archive) are excluded there; `LICENSE` and `changelog.txt` deliberately are not.
 
