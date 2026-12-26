@@ -18,7 +18,7 @@ Releases are tag-driven. Pushing a `v*` tag runs `.github/workflows/release.yml`
 
 Two things are easy to get wrong:
 
-- Last shipped: **v1.36**. V1.37 (same-delve instance reset) is open in `changelog.txt`; V1.36 is already in the archive. Tag only when the user says.
+- Last shipped: **v1.37** (same-delve instance reset). V1.36 is in the archive; V1.37 stays in `changelog.txt` until V1.38 opens. Tag only when the user says.
 - `changelog.txt` is uploaded **verbatim** as that release's CurseForge notes, so it must hold only the version being released. Older sections move to `CHANGELOG-ARCHIVE.txt`, which `.pkgmeta` ignores so it never ships. Leaving history in `changelog.txt` makes every release repost the entire backlog.
 - What ships is controlled by the `ignore:` list in `.pkgmeta`, not by `.gitignore`. Dev files (`CLAUDE.md`, `README.md`, `.luarc.json`, `.github`, `.claude`, the changelog archive) are excluded there; `LICENSE` and `changelog.txt` deliberately are not.
 
