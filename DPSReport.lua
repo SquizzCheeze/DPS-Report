@@ -9157,12 +9157,21 @@ end)
 -- GetInstanceInfo can still describe the old place at PLAYER_ENTERING_WORLD.
 -- Re-entering the instance you were last in (a corpse run, a disconnect)
 -- does not reset; the first look after login/reload only records it.
+-- Delves (scenarios) are the exception: a delve keeps you inside when you
+-- die, so walking back in from outside is always a new run, and running the
+-- same delve twice must reset (Xeptor's report, V1.37). Leaving one forgets
+-- it. A /reload or relog inside still only records.
 do
-    local lastKey, seenFirst
+    local lastKey, seenFirst, lastWasScenario
     local function Check(tries)
         local inInstance, instanceType = IsInInstance()
         local inside = inInstance and (instanceType == "party" or instanceType == "raid" or instanceType == "scenario")
-        if not inside then seenFirst = true; return end
+        if not inside then
+            seenFirst = true
+            if lastWasScenario then lastKey, lastWasScenario = nil, nil end
+            return
+        end
+        lastWasScenario = (instanceType == "scenario")
         local name, _, difficulty, _, _, _, _, id = GetInstanceInfo()
         local key = tostring(id) .. ":" .. tostring(difficulty) .. ":" .. tostring(name)
         if not seenFirst then seenFirst, lastKey = true, key; return end
@@ -9174,6 +9183,7 @@ do
         lastKey = key
         if settings and settings.resetOnNewInstance == true then
             DPSMeter:ResetAll(true)   -- keep saved runs, like the M+ start reset
+            print("|cff00ccff[DPSReport]|r New " .. (instanceType == "scenario" and "delve" or "instance") .. ": meters reset.")
         end
     end
     local f = CreateFrame("Frame")

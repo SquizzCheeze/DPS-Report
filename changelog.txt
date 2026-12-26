@@ -1,24 +1,11 @@
 DPS Report Changelog
 ====================
 
-V1.36
+V1.37
 
-New, from Xeptor, who built and tested these in their own copy. Thank you!
-All of them are off until you turn them on (Meter settings):
+Fixed:
 
-- Show meters only in combat: the meters appear when a fight starts and
-  hide a few seconds after the group leaves combat (Hide After Combat,
-  5 seconds by default). They stay up while the settings are open.
-- Border Color for the meters: Original, your class colour, or a custom
-  colour, with a Border Thickness slider.
-- Bar Texture: Flat, Blizzard or Blizzard Raid Bar, plus any texture
-  another addon shares through LibSharedMedia. The list shows each
-  texture behind its name and scrolls after eight.
-- Reset meters in a new dungeon, delve or raid: entering a new instance
-  starts the meters fresh, and Overall then covers that whole instance.
-  Going back in after a corpse run does not reset. Saved runs are kept.
-
-Changed:
-
-- Minimap button: left-click shows or hides the meters, right-click opens
-  the settings, Shift + right-click opens the quick report.
+- Reset meters in a new dungeon, delve or raid: running the same delve
+  again now resets too (reported by Xeptor). Before, only a different delve
+  did. Dungeons and raids still keep going after a corpse run. A line in
+  chat now says when the meters were reset.
