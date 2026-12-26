@@ -7,5 +7,5 @@ Fixed:
 
 - Reset meters in a new dungeon, delve or raid: running the same delve
   again now resets too (reported by Xeptor). Before, only a different delve
-  did. Dungeons and raids still keep going after a corpse run. A line in
+  did. Dungeons and raids still keep going if you step out and back in. A line in
   chat now says when the meters were reset.

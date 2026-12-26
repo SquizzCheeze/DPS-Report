@@ -8998,7 +8998,7 @@ end
 -- Differences from it: everything defaults off; visibility is applied on
 -- events, not re-forced every 0.25s (which overrode Show meter and the close
 -- button); the border is the meter's own backdrop; new bars get the texture
--- too; and re-entering the SAME instance (a corpse run) does not reset.
+-- too; and re-entering the SAME instance (stepping out and back in) does not reset.
 -- ============================================================================
 
 local WHITE8X8 = "Interface\\BUTTONS\\WHITE8X8"
@@ -9155,12 +9155,12 @@ end)
 
 -- Reset on a new instance. Fires a little after the loading screen, since
 -- GetInstanceInfo can still describe the old place at PLAYER_ENTERING_WORLD.
--- Re-entering the instance you were last in (a corpse run, a disconnect)
+-- Re-entering the instance you were last in (hearthing out to repair, a disconnect)
 -- does not reset; the first look after login/reload only records it.
--- Delves (scenarios) are the exception: a delve keeps you inside when you
--- die, so walking back in from outside is always a new run, and running the
--- same delve twice must reset (Xeptor's report, V1.37). Leaving one forgets
--- it. A /reload or relog inside still only records.
+-- Delves (scenarios) are the exception: runs are short and the same delve is
+-- run again and again, so walking back in from outside is always a new run
+-- and running the same delve twice must reset (Xeptor's report, V1.37).
+-- Leaving one forgets it. A /reload or relog inside still only records.
 do
     local lastKey, seenFirst, lastWasScenario
     local function Check(tries)
